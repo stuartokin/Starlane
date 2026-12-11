@@ -169,6 +169,19 @@ overview**, both played in a sandbox (`startShow(kind)`, `snapReal/restoreReal`)
 restored exactly afterwards; any key or tap stops them; a 3-second countdown switch is optional.
 
 ### 3.8 Controls, assists and touch
+**Game controller (`starlane-v31`, `js/starlane-pad.js`).** `StarPad.make(api)` is created after the attract-screen
+wrapper and ticked once per frame from the outermost `G.update` (so it also runs on the title screen, in
+adventures and in tests); its highlight is drawn after the outermost `G.render`. Two contexts:
+- *flying* (`mode==='flight'&&!overlay`): each mapped button presses its action's first keyboard key through
+  `G.onKey` while held (`'@pause'` calls `G.onPause()`), so remapped keys, held fire/speed/boost (`Shift`) and tours
+  all see ordinary key presses; `controls()`/`controlsModern()` add `PADX.axes()` (left stick roll + pitch, right
+  stick yaw, with `invY`/`invX`/`invR`/`swap`). Buttons held when control returns to flight are ignored until let go.
+- *everywhere else*: D-pad/left stick moves a focus over `btns` (nearest button in that direction; repeats while
+  held), A calls its `fn`, B sends Escape through `G.onKey`, LB/RB change station tab, START `G.onPause()`; with no
+  buttons on screen A sends Enter.
+Settings: `C.opt.pad={map:{action:button},invY,invX,invR,swap}` (`StarPad.fix` fills gaps); the page is
+`renderPad()` (menu tab `pad`, under Controls). Debug hook: `_dbg.pad` (`focus`, `capture`, `clearFocus()`).
+
 Keyboard, mouse, gamepad and touch. Separate **flight assist** sets for touch and mouse (auto-level, aim
 assist, turn-to-target, docking assist, pop-up DOCK/JUMP/ECM/TURN buttons) on Pause → Controls. Landscape full
 screen on phones uses side touch controls (`TD`) and a floating joystick. Triple-tap the score strip on touch,

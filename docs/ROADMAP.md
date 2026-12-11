@@ -132,6 +132,10 @@ into the build** without his involvement, clearly AI-maintained (as ApolloMaths'
 
 ## Done
 
+- **Game controller settings and full controller play (Stuart, 11 Dec 2026; `starlane-v31`).** Stuart's controller
+  already worked in flight; he asked for remapping and inversion. Built: the 🎮 GAME CONTROLLER page and the
+  controller in every menu. Default change: START = Pause (was the galaxy chart).
+
 - **15 Nov 2026 — cheat page** (`cheats.html`, `starlane-v6`). Decisions (Stuart, 15 Nov):
   - It is locked with the test-mode code.
   - It can play a practice copy **and** apply settings to the real commander, so a parent can set a child's game.

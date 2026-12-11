@@ -592,7 +592,7 @@ function makeStarlane(env){
  function playMusic(){stopMusic();let i=0;const beat=.22;const step=()=>{if(!dockMusic)return;const[f,b]=DANUBE[i%DANUBE.length];env.beep(f,b*beat*.9,'triangle',.035);i++;dockMusic=setTimeout(step,b*beat*1000);};dockMusic=setTimeout(step,10);}
  function stopMusic(){if(dockMusic){clearTimeout(dockMusic);dockMusic=null;}}
  // ---------------- input state ----------------
- const K={};let stick=null,thrPtr=null,pad={x:0,y:0},gp=null;
+ let PADX=null;const K={};let stick=null,thrPtr=null,pad={x:0,y:0},gp=null;
  // ---------------- flight update ----------------
  function flight(dt){const I=controls();assistTick(I,dt);G._fireIn=!!I.fire;
   // rotation: roll and pitch build up smoothly, like the classic
@@ -2115,7 +2115,14 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
    if(best){const want=norm(sub(best.pos,P.pos));if(AS('aim')&&!manualTurn)steer(P.o,want,.7*dt);if(AS('autofire')&&dot(P.o.f,want)>Math.cos(.035)&&P.heat<.8)I.fire=true;}}
   autoSpeed(I,dt);}
  function faceTarget(o){if(!o||!o.pos)return;faceT=o;msg('🎯 TURNING TO TARGET',1.2,'#3fe0ff');}
- function renderAssists(ctx){const d=asDev();text(ctx,'🛟 FLIGHT ASSISTS',CX,96,'#ffe45e',20,'center');text(ctx,`Settings for this device: ${d==='touch'?'📱 TOUCH SCREEN (on by default)':'🖱 MOUSE & KEYBOARD (off by default)'}`,CX,122,'#9aa3c7',11,'center');
+ function renderPad(ctx){const s=StarPad.fix(C.opt.pad);C.opt.pad=s;const nm=PADX&&PADX.pad?PADX.name():'',cap=PADX&&PADX.capture,A=StarPad.ACT,rows=Math.ceil(A.length/2);
+ text(ctx,'🎮 GAME CONTROLLER',CX,96,'#ffe45e',20,'center');text(ctx,nm?`Connected: ${nm.slice(0,64)}`:'No controller seen — plug one in and press any button on it.',CX,120,nm?'#3cff6a':'#9aa3c7',11,'center',false);
+ A.forEach(([id,l],i)=>{const col=i<rows?0:1,row=i%rows,x=40+col*370,y=140+row*22;text(ctx,l,x,y+3,'#e6e9f2',12);button(ctx,B(x+190,y,160,20,cap===id?'press a button…':StarPad.bName(s.map[id]),()=>{if(PADX)PADX.setCapture(PADX.capture===id?null:id);},{fs:10,bg:cap===id?'rgba(255,228,94,.9)':undefined,fg:cap===id?'#10142b':undefined}));});
+ const y2=140+rows*22+8;[['invY','INVERT UP / DOWN'],['invX','INVERT ROLL LEFT / RIGHT'],['invR','INVERT TURN (RIGHT STICK)'],['swap','SWAP THE TWO STICKS']].forEach(([k,l],i)=>button(ctx,B(40+(i%2)*370,y2+Math.floor(i/2)*32,350,26,`${l}: ${s[k]?'ON':'OFF'}`,()=>{s[k]=!s[k];persist();},{fs:11}),!!s[k]));
+ wrap(ctx,'Choose a row, then press the controller button you want for it. Left stick: nose up/down and roll. Right stick: turn. Menus and the station: D-pad or left stick moves the yellow box, A chooses, B goes back, LB / RB change station tabs, START pauses.',40,y2+76,720,15,'#9aa3c7',11);
+ button(ctx,B(40,536,200,26,'RESET CONTROLLER',()=>{C.opt.pad=StarPad.defaults();if(PADX)PADX.setCapture(null);persist();G._padReset=clock;},{fs:12,border:'#ff2d55'}));if(clock-(G._padReset||-9)<2.5)text(ctx,'✓ Controller back to normal',250,544,'#3cff6a',11);
+ button(ctx,B(560,536,200,26,'◀ BACK',()=>{menuTab='controls';if(PADX)PADX.setCapture(null);},{fs:12}));}
+function renderAssists(ctx){const d=asDev();text(ctx,'🛟 FLIGHT ASSISTS',CX,96,'#ffe45e',20,'center');text(ctx,`Settings for this device: ${d==='touch'?'📱 TOUCH SCREEN (on by default)':'🖱 MOUSE & KEYBOARD (off by default)'}`,CX,122,'#9aa3c7',11,'center');
   const rows=ASSIST_INFO.filter(a=>!a[3]||d==='touch'),sp=rows.length>8?34:rows.length>7?36:rows.length>6?40:44;rows.forEach(([k,l,desc],i)=>{const y=144+i*sp,on=AS(k);button(ctx,B(40,y,180,30,`${on?'✅':'⬜'} ${l}`,()=>{C.opt.assist[d][k]=!on;persist();},{fs:11}),on);ctx.save();ctx.beginPath();ctx.rect(232,y-2,530,36);ctx.clip();wrap(ctx,desc,232,y,530,14,'#c8d0ff',11);ctx.restore();});
   {const y=144+rows.length*sp+4,on=C.opt.weapSafe!==false;button(ctx,B(40,y,180,30,`${on?'✅':'⬜'} Weapons safe`,()=>{C.opt.weapSafe=!on;persist();},{fs:11}),on);ctx.save();ctx.beginPath();ctx.rect(232,y-2,530,36);ctx.clip();wrap(ctx,'Near a space station your lasers and missiles are held, so you cannot hit the station by accident. They arm again straight away if you are attacked. (All devices, on by default.)',232,y,530,14,'#c8d0ff',11);ctx.restore();}
   button(ctx,B(CX-80,488,160,30,'◀ BACK',()=>{menuTab='controls';},{fs:12}));}
@@ -2761,7 +2768,7 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
  function closeOv(){const b=ovBack;ovBack=null;if(b&&b.from===overlay){overlay=b.o;if(b.t)menuTab=b.t;}else overlay=null;}
  // Escape: one step back. Sub-pages of Pause go to their parent page, a screen opened from another goes back to it,
  // and with nothing open it pauses (as P does). Returns false to let the normal key handling carry on.
- const MENU_UP={touch:'controls',diff:'main',watch:'main',tours:'main',adv:'main',saves:'main',restart:'main',battle:'display',assist:'controls'};
+ const MENU_UP={touch:'controls',diff:'main',watch:'main',tours:'main',adv:'main',saves:'main',restart:'main',battle:'display',assist:'controls',pad:'controls'};
  function escKey(){if(mode==='dead')return false;if((mode==='dockScene'||mode==='launchScene')&&overlay!=='menu')return false;
   if(overlay==='menu'){if(MENU_UP[menuTab]){menuTab=MENU_UP[menuTab];if(typeof saveArm!=='undefined')saveArm=null;}else overlay=null;return true;}
   if(overlay==='career'){closeOv();return true;}
@@ -2774,7 +2781,7 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
  function restartFromSave(){const sv=lastSaved?JSON.parse(lastSaved):null;if(!sv)return;C=sv;fixOpt();stopMusic();scene=null;dockComp=false;timeScale=1;overlay=null;if(C.flight&&C.flight.sys===C.sys)restoreFlight();else{mode='docked';tab='status';}syncScore();msg('BACK TO YOUR LAST SAVE',3,'#3cff6a');}
  const HELPF=()=>{const c=CT(),sc=SCHEME(),K1=k1;return[
   ['CONTROLS',sc==='touch'?`Steer: ${c.steer}. Speed: ${c.speed}. Fire: ${c.fire}.\nThe buttons along the flight deck do everything else: MSL (missile), ECM, JUMP, DOCK, HYPER, TIME, the view button (FRONT, REAR…), CAM, BOMB, POD, HOLD, MISN, MAP, TIPS and MENU. Tap a button once to see what it does (hover help).\nPause with the arcade’s Pause button or the MENU key on the deck.`:
-   `Steer: ${c.steer}.\nSpeed: ${c.speed} (the mouse wheel works too). ${c.boost}. ${c.extra}${sc==='modern'?' Q and E roll.':''}\nFire the laser: ${c.fire}. Missile: ${K1('missile')} (once you have a MISSILE LOCK).\n${sc==='modern'&&STYLE()==='modern'&&C.opt.cock3d?'Look around the 3D cockpit: hold the RIGHT mouse button and drag. In full screen on a wide display, the console has switches and knobs on both sides — click them (hover for help). In a smaller window, move the mouse to the bottom edge for the switch bar (📌 keeps it open).\n':''}Views: 1–4 = front, rear, left, right · ${K1('cam')} = outside camera.\nPause: P or Esc. Hover help on/off: ${K1('tips')}. Cockpit screens: ${K1('mfd')}.\nThe CONTROLS tab lists every key — click one to change it. MODERN uses the mouse; CLASSIC is keyboard only.`],
+   `Steer: ${c.steer}.\nSpeed: ${c.speed} (the mouse wheel works too). ${c.boost}. ${c.extra}${sc==='modern'?' Q and E roll.':''}\nFire the laser: ${c.fire}. Missile: ${K1('missile')} (once you have a MISSILE LOCK).\n${sc==='modern'&&STYLE()==='modern'&&C.opt.cock3d?'Look around the 3D cockpit: hold the RIGHT mouse button and drag. In full screen on a wide display, the console has switches and knobs on both sides — click them (hover for help). In a smaller window, move the mouse to the bottom edge for the switch bar (📌 keeps it open).\n':''}Views: 1–4 = front, rear, left, right · ${K1('cam')} = outside camera.\nPause: P or Esc. Hover help on/off: ${K1('tips')}. Cockpit screens: ${K1('mfd')}.\nThe CONTROLS tab lists every key — click one to change it. MODERN uses the mouse; CLASSIC is keyboard only.\nGame controller: left stick steers, right stick turns, triggers set speed, A fires, START pauses. In menus the D-pad moves the yellow box, A chooses, B goes back. Change any button or invert the sticks: CONTROLS → 🎮 GAME CONTROLLER.`],
   ['DOCKING',`Every station spins. Its docking slot is the glowing rectangle facing the planet.\n1. Fly towards the station — the compass points at it and the radar shows it as a white square.\n2. Slow right down (below 60 on the speed bar SP).\n3. Press ${K1('spin')} to match the station’s spin (or ${K1('rlock')} to lock your own roll), then point straight at the slot.\n4. Fly in gently — follow the glowing corridor frames (green = lined up, slow and spin-matched). Wrong angle, wrong spin or too fast = a crash!\nEasy way: buy a DOCKING COMPUTER (tech level 9+) and press ${K1('dock')} (DOCK) near the station.`],
   ['TRADING',`Buy goods where they are cheap and sell where they are dear.\n• Farming worlds sell food, spices and plants cheaply and pay well for machines and computers. Factory worlds are the opposite.\n• Market keys: ↑ ↓ choose a product, → or + buys one, ← or − sells one, Enter buys as much as you can.\n• The PAID and PROFIT columns show what you paid and what you would make. 📈 TREND shows a price graph.\n• Prices move when you trade: buying lots pushes a price up, selling lots pushes it down.\n• Illegal goods (⚠) pay well, but customs and police scans may catch you.`],
   ['COMBAT',`Put the enemy in your sights and fire (${c.fire}). Lasers lock on to a target for a few seconds; getting hit breaks the lock. Let them cool if they overheat.\n• Missiles: keep a ship in your sights until MISSILE LOCK shows, then press ${K1('missile')}.\n• Select a target with ${K1('scan')} or by tapping the radar. Press ${K1('subsys')} to aim at its engines or weapons.\n• E.C.M. (${K1('ecm')}) destroys missiles fired at you. Shock pulse (${K1('bomb')}) hits every ship nearby, once.\n• A hired wingman protects you — press ${K1('wingman')} to send them after your target.\n• Shipyard extras: Starburst laser (${K1('starburst')} — spins and blasts every hostile ship close by) and the fire-control computer (${K1('firectl')} — locks on and fires for you for 20 seconds).\n• Pirates earn bounties. Attacking traders or police makes you an Offender or Fugitive.`],
@@ -2815,6 +2822,7 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
   else if(menuTab==='saves')renderSaves(ctx);
   else if(menuTab==='adv')renderAdvLog(ctx);
   else if(menuTab==='assist')renderAssists(ctx);
+  else if(menuTab==='pad')renderPad(ctx);
   else if(menuTab==='battle')renderBattleMenu(ctx);
   else if(menuTab==='watch')renderWatch(ctx);
   else if(menuTab==='tours')renderTours(ctx);
@@ -2833,7 +2841,7 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
    button(ctx,B(40,502,200,26,'🛟 FLIGHT ASSISTS…',()=>{menuTab='assist';},{fs:12,bg:'rgba(30,80,120,.92)'}));button(ctx,B(40,466,200,30,'RESET ALL KEYS',()=>{C.opt.keys=optDefaults().keys;remap=null;persist();G._keysReset=clock;},{fs:12,border:'#ff2d55'}));if(clock-(G._keysReset||-9)<2.5)text(ctx,'✓ All keys back to normal',40,566,'#3cff6a',11);if(isTouchDevice())button(ctx,B(40,536,200,24,`📱 TOUCH CONTROLS: ${TM_INFO[touchMode()][0].slice(2).trim()}…`,()=>{menuTab='touch';},{fs:11,bg:'rgba(30,80,120,.92)'}));if(!isTouchDevice())button(ctx,B(40,536,200,24,`🖱 CAPTURE MOUSE: ${C.opt.mouseLock?'ON':'OFF'} · Esc frees it`,()=>{C.opt.mouseLock=!C.opt.mouseLock;persist();},{fs:10}),!!C.opt.mouseLock);
    {const FIX=[['Fire','Space / click'],['Boost (hold)','Shift'],['Emergency escape (when on)','9 / Backspace'],['Battle display on/off','F3'],['Views: front, rear, left, right','1–4'],['Pause','P / Esc'],['Chart: next map','Tab'],['Speed','Mouse wheel'],['Look around (3D cockpit)','Right-drag'],['Test mode (grown-ups)','Ctrl+Shift+G']];
     text(ctx,'Fixed keys',260,450,'#3fe0ff',11);FIX.forEach(([l,k],i)=>{const x=260+(i%2)*255,y=465+Math.floor(i/2)*15;text(ctx,l,x,y,'#e6e9f2',10,'left',false);text(ctx,k,x+245,y,'#ffe45e',10,'right',false);});
-    wrap(ctx,'Touch: drag left to steer, FIRE button, speed slider. Gamepad: left stick steers, right stick turns, triggers speed, A fire, B missile, X E.C.M., Y jump, LB dock, RB hyperspace, Start map.',260,542,500,12,'#9aa3c7',9);}}
+    button(ctx,B(260,543,230,22,'🎮 GAME CONTROLLER…',()=>{menuTab='pad';},{fs:11,bg:'rgba(30,80,120,.92)'}));wrap(ctx,'Touch: drag left to steer, FIRE button, speed slider.',505,550,255,12,'#9aa3c7',9);}}
   else{const HP=HELPF();if(helpTab>=HP.length)helpTab=0;HP.forEach(([l],i)=>button(ctx,B(30+i*106,96,100,28,l,()=>{helpTab=i;},{fs:10}),helpTab===i));const[hd,body]=HP[helpTab];text(ctx,hd,40,136,'#ffe45e',17);let y=162;for(const para of body.split('\n'))y=wrap(ctx,para,40,y,720,18,'#e6e9f2',13)+5;}}
  function renderCargo(ctx){panel(ctx,'CARGO HOLD');const mk=C.market&&C.market.sys===C.sys?C.market.p:null;let y=60;text(ctx,'GOODS',40,y,'#b45bd6',15);text(ctx,'AMOUNT',330,y,'#b45bd6',15);text(ctx,'YOU PAID',420,y,'#b45bd6',15);text(ctx,mk?'PRICE HERE':'',560,y,'#b45bd6',15);text(ctx,mk?'PROFIT':'',650,y,'#b45bd6',15);y+=26;
   const items=Object.entries(C.cargo).filter(([k,n])=>n>0);if(!items.length){text(ctx,'Empty — buy goods at a station market.',40,y,'#9aa3c7',15);y+=26;}
@@ -2851,7 +2859,7 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
  function controls(){const inv=C.invert?-1:1;if(C.opt.controls==='modern')return controlsModern(inv);let yawT=0,roll=(held('rollR')?1:0)-(held('rollL')?1:0),pitch=((held('up')?1:0)-(held('down')?1:0))*inv,thr=(held('fast')||K.PageUp?1:0)-(held('slow')||K.PageDown?1:0),fire=held('fire')||fireTouch;
   if(stick){if(touchSeen&&AS('turn'))yawT+=pad.x*1.1;else roll+=pad.x*1.2;pitch+=-pad.y*1.2*inv;}
   let yaw=yawT+(held('yawR')?1:0)-(held('yawL')?1:0);
-  if(gp){const a=gp.axes||[],b=i=>gp.buttons[i]&&gp.buttons[i].pressed;if(Math.abs(a[2]||0)>.2)yaw+=a[2];if(Math.abs(a[0]||0)>.15)roll+=a[0];if(Math.abs(a[1]||0)>.15)pitch+=-(a[1])*inv;if(b(7))thr+=1;if(b(6))thr-=1;if(b(0))fire=true;}
+  {const ga=PADX&&mode==='flight'&&!overlay?PADX.axes():null;if(ga){yaw+=ga.yaw;roll+=ga.roll;pitch+=ga.pitch*inv;}}
   if(TD.on){if(tmNow()==='twin'){yaw+=TD.x*1.1;thr+=-TD.y;pitch+=-(TD.y2||0)*1.2*inv;roll+=(TD.x2||0)*.9;}else{if(AS('turn'))yaw+=TD.x*1.1;else roll+=TD.x*1.2;pitch+=-TD.y*1.2*inv;}if(TD.fire)fire=true;}
   return{roll:Math.max(-1,Math.min(1,roll)),pitch:Math.max(-1,Math.min(1,pitch)),yaw:Math.max(-1,Math.min(1,yaw)),thr,fire,boost:!!K.Shift||(TD.on&&TD.boost)};}
  let kbSteerT=0;const kd=c=>!!(K[c]||K[c.toUpperCase()]);
@@ -2859,12 +2867,9 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
   if(K.ArrowUp||K.ArrowDown||K.ArrowLeft||K.ArrowRight)kbSteerT=performance.now();
   if(hover&&!fly&&mode==='flight'&&!overlay&&hover.y<openY()&&!touchSeen&&performance.now()-kbSteerT>2000){const sp=aimSpan(),dx=(hover.x-CX)/(hover.x<CX?sp.l:sp.r),dy=(hover.y-CY)/(hover.y<CY?sp.t:sp.b),dz=.07,f=v=>Math.abs(v)<dz?0:Math.sign(v)*Math.min(1,(Math.abs(v)-dz)/(1-dz)*1.3);yaw+=f(dx);pitch+=-f(dy)*inv;}
   if(stick){if(touchSeen&&AS('turn'))yaw+=pad.x*1.1;else roll+=pad.x*1.2;pitch+=-pad.y*1.2*inv;}
-  if(gp){const a=gp.axes||[],b=i=>gp.buttons[i]&&gp.buttons[i].pressed;if(Math.abs(a[2]||0)>.2)yaw+=a[2];if(Math.abs(a[0]||0)>.15)roll+=a[0];if(Math.abs(a[1]||0)>.15)pitch+=-(a[1])*inv;if(b(7))thr+=1;if(b(6))thr-=1;if(b(0))fire=true;if(b(10))boost=true;}
+  {const ga=PADX&&mode==='flight'&&!overlay?PADX.axes():null;if(ga){yaw+=ga.yaw;roll+=ga.roll;pitch+=ga.pitch*inv;}}
   if(TD.on){if(tmNow()==='twin'){yaw+=TD.x*1.1;thr+=-TD.y;pitch+=-(TD.y2||0)*1.2*inv;roll+=(TD.x2||0)*.9;}else{if(AS('turn'))yaw+=TD.x*1.1;else roll+=TD.x*1.2;pitch+=-TD.y*1.2*inv;}if(TD.fire)fire=true;if(TD.boost)boost=true;}
   const c=v=>Math.max(-1,Math.min(1,v));return{roll:c(roll),pitch:c(pitch),yaw:c(yaw),thr,fire,sx:c(sx),boost};}
- let gpPrev=[];
- function pollPad(){gp=null;try{const pads=navigator.getGamepads?navigator.getGamepads():[];gp=[...pads].find(p=>p&&p.connected)||null;}catch(e){}if(!gp)return;const press=i=>gp.buttons[i]&&gp.buttons[i].pressed&&!gpPrev[i];
-  if(mode==='flight'&&!overlay){if(press(1))fireMissile();if(press(2))ecm();if(press(3))toggleJump();if(press(4))toggleDock();if(press(5))startHyper();if(press(8))nextView();}if(press(9)){if(overlay)overlay=null;else if(mode==='flight'){overlay='chart';chartMode='galaxy';}}gpPrev=gp.buttons.map(b=>b.pressed);}
  const hypV=t=>t<1?.05+t*.9:.95+(t-1)*1.2;
  let audT=0;
  function audio(dt){if(typeof StarAudio==='undefined')return;audT+=dt;if(audT>.1){audT=0;StarAudio.tick();}StarAudio.setStyle(STYLE());
@@ -2874,7 +2879,7 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
   StarAudio.music(!C.opt.music||dockComp||overlay==='menu'||overlay==='intro'?'off':mode==='flight'&&redOn?'battle':tense?'tension':(mode==='flight'||mode==='docked'||mode==='hyper')?'calm':'off');
   if(mode==='launchScene'&&scene&&!scene.gearPlayed&&scene.t>.2){scene.gearPlayed=true;StarAudio.gear();}}
  G.update=(dt)=>{clock+=dt;audio(dt);if(STYLE()==='modern'&&typeof StarModern!=='undefined'&&StarModern.state==='idle')StarModern.load();if(overlay==='adv'||overlay==='advOffer'||overlay==='advEnd'){if(wideEl&&wideEl.style.display!=='none')wideOff(false);return;}if(overlay==='test'){if(wideEl&&wideEl.style.display!=='none')wideOff(false);return;}if(tour)tourTick(dt);if(seat){if(mode!=='docked')seat=null;else seat.t+=dt;}if(mode!=='flight'&&mode!=='hyper'&&mode!=='dockScene'&&mode!=='launchScene'&&!(seat&&seat.ui==='flight')&&wideEl&&wideEl.style.display!=='none')wideOff(false);
-  if(!G._wb&&C.introSeen&&!overlay&&(mode==='docked'||mode==='flight')){G._wb=true;if(C.missions.length&&prevSeen&&Date.now()-prevSeen>20*60e3){const m=misUrgent();say('welcome',`Welcome back, Commander! Your most urgent mission: ${missionStatus(m)}. Next: ${misNext(m)}`,1);msg(`📋 PRESS ${k1('missions')} FOR YOUR MISSION LOG`,6,'#3fe0ff');}}tutCheck();if(mode==='flight'||mode==='docked')pregen();if(!seat&&!headDrag&&headAway()){const k=Math.pow(.03,dt);headYaw*=k;headPitch*=k;if(!headAway()){headYaw=0;headPitch=0;}}if(!PIT3D()&&!seat&&!headDrag){headYaw=0;headPitch=0;}FX.update(dt);msgs.forEach(m=>m.d-=dt);msgs=msgs.filter(m=>m.d>0);if(lastHit>0)lastHit-=dt*2;if(laserShow>0)laserShow-=dt;pollPad();
+  if(!G._wb&&C.introSeen&&!overlay&&(mode==='docked'||mode==='flight')){G._wb=true;if(C.missions.length&&prevSeen&&Date.now()-prevSeen>20*60e3){const m=misUrgent();say('welcome',`Welcome back, Commander! Your most urgent mission: ${missionStatus(m)}. Next: ${misNext(m)}`,1);msg(`📋 PRESS ${k1('missions')} FOR YOUR MISSION LOG`,6,'#3fe0ff');}}tutCheck();if(mode==='flight'||mode==='docked')pregen();if(!seat&&!headDrag&&headAway()){const k=Math.pow(.03,dt);headYaw*=k;headPitch*=k;if(!headAway()){headYaw=0;headPitch=0;}}if(!PIT3D()&&!seat&&!headDrag){headYaw=0;headPitch=0;}FX.update(dt);msgs.forEach(m=>m.d-=dt);msgs=msgs.filter(m=>m.d>0);if(lastHit>0)lastHit-=dt*2;if(laserShow>0)laserShow-=dt;
   for(const b of booms)b.t+=dt;booms=booms.filter(b=>b.t<(b.spark?.8:2.4));
   if(overlay==='menu'||overlay==='maths'||overlay==='career'||overlay==='intro')return;
   if(mode==='dockScene'||mode==='launchScene'){const waitM=STYLE()==='modern'&&typeof StarModern!=='undefined'&&StarModern.state==='loading'&&scene.t<.05&&(scene.wait=(scene.wait||0)+dt)<6;if(!G._freezeScene&&!waitM)scene.t+=dt;if(station){station.o.r=rot(station.o.r,station.o.f,station.spin*dt);station.o.u=rot(station.o.u,station.o.f,station.spin*dt);ortho(station.o);}
@@ -2908,7 +2913,7 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
   drawTip(ctx);};
  Object.defineProperty(G,'paused',{get:()=>overlay==='menu'});
  // ---------------- input from the arcade ----------------
- G.onPause=arg=>{if(remap){remap=null;return;}if(arg==='open'){if(overlay!=='menu')openMenu();return;}if(arg==='esc'&&escKey())return;if(overlay==='menu'||(arg==='esc'&&overlay)){overlay=null;return;}openMenu();};
+ G.onPause=arg=>{if(remap){remap=null;return;}if(PADX&&PADX.capture){PADX.setCapture(null);return;}if(arg==='open'){if(overlay!=='menu')openMenu();return;}if(arg==='esc'&&escKey())return;if(overlay==='menu'||(arg==='esc'&&overlay)){overlay=null;return;}openMenu();};
  G.onKey=(type,key)=>{if(type==='up'){K[key]=false;if(key.length===1)K[key.toLowerCase()]=false;return;}K[key]=true;const k=key.length===1?key.toLowerCase():key;
   if(mode==='dead'){if((k==='Enter'||k===' ')&&deathT>1.6)carryOn();return;}
   if(k==='Escape'&&!remap&&escKey())return;
@@ -3006,6 +3011,11 @@ function renderTours(ctx){text(ctx,'🎓 TRAINING TOURS',CX,96,'#ffe45e',20,'cen
  Object.defineProperty(WR,'noCrt',{get:()=>STYLE()==='modern',configurable:true});
  {const oe=WR.onEnd;WR.onEnd=function(w){try{const ar=document.getElementById('arcade');if(ar&&ar.classList.contains('arc-tw')){ar.classList.remove('arc-tw');setTimeout(()=>window.dispatchEvent(new Event('resize')),0);}wideOff(true);nameBoxSync(false);paintBoxSync(false);tdRelease();TD.on=false;if(TD.el)TD.el.style.display='none';surround(false);}catch(e){}return oe?oe.apply(this,arguments):undefined;};}
  WR.render=ctx=>{if(!WR.intro)return baseRender(ctx);try{DEMO.render(ctx,hintTxt,env.hi&&env.hi());}catch(e){baseRender(ctx);}};
+ PADX=typeof StarPad!=='undefined'?StarPad.make({opt:()=>C.opt,onKey:(t,k)=>G.onKey(t,k),keyOf:id=>(C.opt.keys[id]||[])[0],flying:()=>!WR.intro&&mode==='flight'&&!overlay,intro:()=>!!WR.intro,tap:()=>WR.tap&&WR.tap(),
+  pause:a=>G.onPause(a),btns:()=>btns,W,H,docked:()=>mode==='docked'&&!overlay&&!seat,tab:d=>{const i=TABS.findIndex(t=>t[0]===tab);tab=TABS[(i+d+TABS.length)%TABS.length][0];sel=0;},
+  enter:()=>{G.onKey('down','Enter');G.onKey('up','Enter');},esc:()=>{G.onKey('down','Escape');G.onKey('up','Escape');return true;},persist}):null;
+ if(PADX){const u=WR.update,r=WR.render;WR.update=(dt,...a)=>{try{PADX.tick(dt);}catch(e){console.warn(e);}return u(dt,...a);};WR.render=ctx=>{r(ctx);try{PADX.draw(ctx);}catch(e){}};}
+ G._dbg.pad=PADX;
  return WR;}
 GAME_LIST.push({id:'starlane',name:'Starlane Trader',icon:'🪐',desc:'Trade, fight and explore a whole galaxy. Your career is saved!',two:'none'});
 Object.assign(PADS,{starlane:[]});

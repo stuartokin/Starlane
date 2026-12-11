@@ -2,6 +2,23 @@
 
 The release number is the offline cache name `CACHE` in `sw.js` (bump it on every release).
 
+## starlane-v31 — 11 December 2026: game controller settings
+- **🎮 GAME CONTROLLER page** (Pause → Controls → 🎮 GAME CONTROLLER…): every controller action can be moved to
+  another button (choose the row, press the new button; it comes off any action that had it), four switches
+  (invert up/down, invert roll, invert turn on the right stick, swap the two sticks), RESET CONTROLLER, and the
+  connected controller's name. Kept with the commander (`C.opt.pad`).
+- **The controller works everywhere, not just in flight:** at the station and in every menu, map, question and
+  adventure the D-pad or left stick moves a yellow box over the on-screen buttons, A presses it, B goes back,
+  LB / RB change station tabs, START pauses; A starts from the title screen.
+- **Defaults changed:** START now opens Pause (it opened the galaxy chart), SELECT/BACK opens the galaxy chart, R3
+  is Next view (was SELECT), L3 boost; A fire, B missile, X E.C.M., Y jump, LB dock, RB hyperspace, LT/RT speed as
+  before. Extra actions (shock pulse, next radar target, turn to target, speed up time, outside camera, cargo,
+  missions, roll lock) start unassigned and can be given a button.
+- Under the hood: `js/starlane-pad.js` (`StarPad.make`), read once per frame from the outermost update; in flight
+  each button presses its action's keyboard key through the game's own `onKey`, so held actions and remapped keys
+  behave as on a keyboard. A button held while a menu closes does nothing until it is let go. Replaces `pollPad()`.
+- Rig: new `gamepad` suite (simulated controller).
+
 ## Docs — 19 November 2026 (no game change, still starlane-v30)
 - Roadmap: Stuart's decisions on question banks (built-in content is his; people may send him questions to
   incorporate; adults load their own — already built in v29–30; ApolloMaths keeps its own questions), and two new

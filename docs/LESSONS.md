@@ -211,3 +211,9 @@ time once. Read before making changes.
 29. **Fetch the latest of every repo before planning.** On 19 Nov 2026 a session planned "bring your own question
     bank" from a stale clone of Starlane — v29–30 had already built it the day before. Clone or pull fresh, read the
     CHANGELOG top entry, then plan.
+30. **A controller in a canvas game needs a focus model, not key emulation alone.** Starlane's menus are canvas
+    buttons with no keyboard path, so the controller moves a highlight over the game's own button list (`btns`) and
+    calls the button's handler. In flight, pressing the action's *keyboard key* through `onKey` (rather than calling
+    game functions) kept remapping, held actions and tours working with no extra code. (11 Dec 2026)
+31. **Test the first D-pad press, not an assumed layout.** The first press lands on the top-left button (the GAME
+    tab), so the test walks down to the row it wants the way a player would. (11 Dec 2026)
